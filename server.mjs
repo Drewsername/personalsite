@@ -1,4 +1,5 @@
 import express from 'express';
+import familyStudio from './server/apartment/studio-server.cjs';
 import compression from 'compression';
 import http from 'node:http';
 import { appendFile, mkdir } from 'node:fs/promises';
@@ -75,6 +76,7 @@ app.use('/api/moveout', moveout.router);
 // Uploaded listing photos live on the data volume, outside the built bundle.
 app.use('/moveout-media', express.static(moveout.mediaDir, { maxAge: '30d', fallthrough: true }));
 
+app.use('/apartment/api/layouts', familyStudio.familyLayouts(path.join(dataDir, 'apartment-layouts')));
 app.use(express.json({ limit: '10kb' }));
 
 app.post('/api/notify', async (req, res) => {

@@ -1,0 +1,9 @@
+{
+  "name": "apartment-19b-studio",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "start": "node studio-server.cjs",
+    "build:offline": "python3 build-offline.py"
+  }
+}
