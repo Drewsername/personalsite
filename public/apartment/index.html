@@ -3370,7 +3370,7 @@ const colliders=[];
 function box(n,x,y,z,w,h,d,m='paint',solid=false){
  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mats[m]);
  if(m==='oak' && !mesh.geometry.hasAttribute('color'))mesh.geometry.setAttribute('color',new THREE.BufferAttribute(new Float32Array(mesh.geometry.attributes.position.count*3).fill(1),3));
- mesh.position.set(x,y,z);mesh.name=n;mesh.castShadow=mesh.receiveShadow=true;group.add(mesh);
+ mesh.position.set(x,y,z);mesh.name=n;mesh.castShadow=m!=='glass';mesh.receiveShadow=true;group.add(mesh);
  if(solid)colliders.push({x:x-w/2,z:z-d/2,w,d});
  return mesh;
 }
@@ -3504,8 +3504,19 @@ for(const mesh of shells.children){
  if(/^(Bath vanity|Vanity |Bath vanity|Basin faucet|Mirror$|Toilet cistern|Toilet bowl|Toilet seat)/.test(mesh.name))mesh.position.z+=entryEnd-3.62;
 }
 for(const c of colliders)if(Math.abs(c.x-3.695)<.001 && Math.abs(c.z-3.71)<.001)c.z+=entryEnd-3.62;
-const amb=new THREE.HemisphereLight('#f5f7ff','#c5b8a1',1.65);scene.add(amb);const sun=new THREE.DirectionalLight('#fff6e7',1.85);sun.position.set(-6,8,3);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-8;sun.shadow.camera.right=8;sun.shadow.camera.top=8;sun.shadow.camera.bottom=-8;sun.shadow.bias=-.0002;scene.add(sun);sun.target.position.set(2,0,3);scene.add(sun.target);
-for(let [x,z] of [[2,1.8+kitchenBack/2],[1.7,4.7],[4.4,4.5]]){let l=new THREE.PointLight('#fff9f1',4,6,2);l.position.set(x,2.5,z);scene.add(l);}
+// Warm sunlight enters the window facade at an oblique angle. The cool sky
+// and warm floor bounce keep the windowless service rooms readable.
+scene.add(new THREE.HemisphereLight('#cadcf2','#c4a388',.79));
+const sun=new THREE.DirectionalLight('#ffdfa9',3.25);
+sun.position.set(-6,4.35,1.15);sun.target.position.set(2,.35,3.6);
+sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-4.6,right:4.6,top:4.1,bottom:-4.1,near:.2,far:17});
+sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00012;sun.shadow.normalBias=.009;
+sun.shadow.radius=2.3;scene.add(sun,sun.target);
+for(const [x,y,z,power] of [[.35,1.8,1.4,2.4],[.35,1.8,4.9,2.4],[4.02,2.16,3.98,5],[4.8,2.48,2.8,2.8]]){
+ const light=new THREE.PointLight(x<1?'#d7e7ff':'#ffe7c6',power,4,2);
+ light.position.set(x,y,z);scene.add(light);
+}
 window.apartment={scene,root,ceilings,colliders,dimensions:{living:[W,Z],sleeping:[SW,SZ]},estimatedCeiling:H};
 
 </script><script>
@@ -3673,10 +3684,10 @@ const catalogReady=Promise.all([...sofaModels,...diningModels,...entryModels,des
 function layoutBlocker(x,z){return window.studioBlocker?.(x,z);}
 
 </script><script>
-const canvas=document.getElementById('view'),renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;
+const canvas=document.getElementById('view'),renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.02;
 // A broad window reflection makes satin metals readable indoors.
 const lightRoom=new THREE.Scene();
-lightRoom.background=new THREE.Color('#94928d');
+lightRoom.background=new THREE.Color('#686e76');
 const windowLight=new THREE.Mesh(new THREE.PlaneGeometry(8,3),new THREE.MeshBasicMaterial({color:new THREE.Color(3,3.1,3.2),side:THREE.DoubleSide}));
 windowLight.rotation.y=Math.PI/2;
 windowLight.position.set(-3,1.4,0);
@@ -4123,6 +4134,49 @@ function mapBedSurface(mesh,tileWidth,tileHeight){
  mesh.geometry=g;
 }
 
+// Tileable finish maps shared by the apartment shell and catalog meshes.
+const finishTiles=new Map();
+function finishTile(kind){
+ if(finishTiles.has(kind))return finishTiles.get(kind);
+ let tile;
+ if(['grain','cotton','quilt'].includes(kind))tile=bedSurfaceTexture(kind);
+ else{
+  const c=document.createElement('canvas');c.width=c.height=256;
+  const ctx=c.getContext('2d'),image=ctx.createImageData(256,256);
+  let seed=9173;
+  for(let y=0;y<256;y++)for(let x=0;x<256;x++){
+   seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+   const u=x*Math.PI/128,v=y*Math.PI/128,n=seed/4294967296-.5;
+   const wave=Math.sin(2*u+v+.6*Math.sin(2*v))+Math.cos(3*v-u);
+   let val=244+8*n;
+   if(kind==='stone')val=239+2*wave+21*n-5*Math.exp(-26*Math.sin(u-v+wave*.45+Math.sin(3*v)*.2)**2);
+   if(kind==='metal')val=242+6*Math.sin(87*v+.12*Math.cos(u))+5*n;
+   if(kind==='plaster')val=242+3*wave+17*n;
+   const i=4*(256*y+x);image.data[i]=image.data[i+1]=image.data[i+2]=val;image.data[i+3]=255;
+  }
+  ctx.putImageData(image,0,0);tile=new THREE.CanvasTexture(c);tile.wrapS=tile.wrapT=THREE.RepeatWrapping;
+  tile.colorSpace=THREE.SRGBColorSpace;tile.anisotropy=4;
+ }
+ finishTiles.set(kind,tile);return tile;
+}
+const finishSize={grain:[38,13],cotton:[9,4.5],quilt:[19,9.5],plaster:[14,14],stone:[22,22],metal:[10,10],enamel:[8,8]};
+function applyFinish(material,kind){
+ material.map=finishTile(kind);
+ material.roughness=({grain:.55,cotton:.94,quilt:.92,plaster:.92,stone:.47,metal:.38,enamel:.41})[kind];
+ if(kind==='plaster'||kind==='stone'||kind==='cotton'){material.bumpMap=material.map;material.bumpScale=kind==='stone'?.00045:.00027;}
+ material.userData.surface=kind;material.needsUpdate=true;
+}
+function conceptFinish(spec,color,solid){
+ if(color==='#aa8057')return 'grain';
+ if(color==='#535950')return 'metal';
+ if(spec.shape==='island'&&color==='#eee6d6')return 'stone';
+ if(isStudioRug(spec)||['Seating','Beds','Lounge & modular'].includes(spec.category))return 'cotton';
+ if(/petbed|bowl|futon|trundle|lowbed|bunk|canopy|basket|pouf/.test(spec.shape))return 'cotton';
+ if(/lamp|tripod|sconce|globe|arc/.test(spec.shape))return solid==='oval'?'enamel':'metal';
+ if(/plant|cactus|tv|mirror|aquarium|clock|print|board|soundbar|cat|triptych/.test(spec.shape))return 'enamel';
+ return 'grain';
+}
+
 </script><script>
 'use strict';
 (() => {
@@ -4154,9 +4208,29 @@ function mapBedSurface(mesh,tileWidth,tileHeight){
  const materialCache=new Map(),unitBox=new THREE.BoxGeometry(1,1,1),unitDisc=new THREE.CylinderGeometry(.5,.5,1,24),unitOval=new THREE.SphereGeometry(.5,16,12);
  const exact=new Map(),templates=new Map(),models=new Map();
  const realLinks={lucillefold:'rug',lucille:'rug',lucillecut:'rug',kivik:'kivik',klippan:'klippan',glostad:'sofa',micke:'desk',lift:'bed',pratico:'pratico',tjusig:'bench',trones:'wall'};
+ const materialFinishes={paint:'plaster',trim:'enamel',gray:'enamel',white:'enamel',steel:'metal',black:'metal',tile:'stone',windowFrame:'metal',vanity:'grain',grout:'plaster',bathStone:'stone',switch:'enamel','sofa fabric':'cotton','pillow fabric':'cotton','bed base':'grain',cotton:'cotton',quilt:'quilt','screen border':'cotton','beige velvet':'cotton','storage liner':'cotton'};
+ for(const [name,finish] of Object.entries(materialFinishes))applyFinish(mats[name],finish);
+ for(const material of [mats.glass,mats.mirror]){material.roughnessMap=finishTile('enamel');material.needsUpdate=true;}
+ const quartz=mats.white.clone();applyFinish(quartz,'stone');
+ function finishMesh(m){
+  if(!m.isMesh)return;
+  if(m.name==='Quartz countertop')m.material=quartz;
+  const finish=m.material.userData?.surface;
+  if(finish)mapBedSurface(m,...finishSize[finish]);
+ }
+ root.traverse(finishMesh);proposed.traverse(finishMesh);
  function exactModel(id,object,local=false){
   if(!object)return;
-  const g=object.clone(true);if(!local){g.position.set(0,0,0);g.rotation.set(0,0,0);}g.visible=true;exact.set(id,g);
+  const g=object.clone(true);if(!local){g.position.set(0,0,0);g.rotation.set(0,0,0);}g.visible=true;
+  g.traverse(m=>{
+   if(!m.isMesh)return;
+   m.castShadow=m.receiveShadow=true;
+   for(const material of [].concat(m.material)){
+    if(material.map||material.transparent||!material.isMeshStandardMaterial||material===mats.mirror)continue;
+    const kind=material.metalness>.5?'metal':/kivik|klippan|glostad/.test(id)?'cotton':id==='trones'?'enamel':'grain';
+    applyFinish(material,kind);
+   }
+  });exact.set(id,g);
  }
  exactModel('lift',bedGeometry);
  // Rounded wood perimeter with an open cavity. Dimensions below are inches.
@@ -4224,18 +4298,34 @@ function mapBedSurface(mesh,tileWidth,tileHeight){
   if(!templates.has(key)){
    const template=new THREE.Group();
    for(const [shape,x,y,z,w,h,d,color] of furnitureSolids(studioCatalog[item.type],item.color)){
-    if(!materialCache.has(color))materialCache.set(color,new THREE.MeshStandardMaterial({color,roughness:.85}));
-    const m=new THREE.Mesh(shape==='box'?unitBox:shape==='oval'?unitOval:unitDisc,materialCache.get(color));
-    m.scale.set(w*inch,h*inch,d*inch);m.position.set(x*inch,(y+h/2)*inch,z*inch);m.castShadow=m.receiveShadow=true;template.add(m);
+    const finish=conceptFinish(studioCatalog[item.type],color,shape),key=finish+color;
+    if(!materialCache.has(key)){const material=new THREE.MeshStandardMaterial({color});applyFinish(material,finish);materialCache.set(key,material);}
+    const m=new THREE.Mesh(shape==='box'?unitBox:shape==='oval'?unitOval:unitDisc,materialCache.get(key));
+    m.scale.set(w*inch,h*inch,d*inch);m.position.set(x*inch,(y+h/2)*inch,z*inch);mapBedSurface(m,...finishSize[finish]);m.castShadow=m.receiveShadow=true;template.add(m);
    }
    templates.set(key,template);
   }
   return templates.get(key).clone(true);
  }
+ // Soft contact occlusion under furniture complements the directional shadow
+ // in rooms lit mostly by reflected light. Follow the editable footprint.
+ const contactCanvas=document.createElement('canvas');contactCanvas.width=contactCanvas.height=96;
+ const contactContext=contactCanvas.getContext('2d');
+ contactContext.filter='blur(7px)';contactContext.fillStyle='#322b25';contactContext.fillRect(12,12,72,72);
+ const contactMap=new THREE.CanvasTexture(contactCanvas);contactMap.colorSpace=THREE.SRGBColorSpace;
+ const contactMaterial=new THREE.MeshBasicMaterial({map:contactMap,transparent:true,opacity:.23,depthWrite:false});
+ const contactGeometry=new THREE.PlaneGeometry(1,1);
+ function addContact(model,item){
+  const spec=studioCatalog[item.type];
+  if(item.y!==undefined||isStudioRug(spec)||spec.category==='Wall mounted')return;
+  const contact=new THREE.Mesh(contactGeometry,contactMaterial);
+  contact.rotation.x=-Math.PI/2;contact.position.y=.002;contact.scale.set((item.type==='lift'?61.61:spec.w)*inch*1.12,spec.d*inch*1.12,1);
+  contact.raycast=()=>{};model.add(contact);
+ }
  function refreshModels(){
   for(const [item,m] of models)if(!items.includes(item)||m.userData.finish!==item.color){furniture.remove(m);models.delete(item);}
   for(const item of items){
-   let m=models.get(item);if(!m){m=makeModel(item);m.name=studioCatalog[item.type].name;m.userData.finish=item.color;models.set(item,m);furniture.add(m);}
+   let m=models.get(item);if(!m){m=makeModel(item);addContact(m,item);m.name=studioCatalog[item.type].name;m.userData.finish=item.color;models.set(item,m);furniture.add(m);}
    m.position.set(item.x*inch,(item.y||0)*inch,item.z*inch);
    if(isLiftBed(item.type)){const deck=m.getObjectByName('Lift platform');if(deck){deck.rotation.x=item.open?-Math.PI/6:0;const closedZ=item.type==='pratico'?-39.5:-38;deck.position.z=(closedZ+(item.open?7:0))*inch;}}
    m.rotation.y=item.angle*Math.PI/180;
