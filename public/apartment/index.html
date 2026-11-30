@@ -4075,6 +4075,55 @@ function furnitureSolids(spec,finish){
 }
 
 </script><script>
+// Seamless, neutral material samples. The material color supplies the finish.
+function bedSurfaceTexture(kind){
+ const canvas=document.createElement('canvas');
+ canvas.width=512;canvas.height=256;
+ const ctx=canvas.getContext('2d'),pixels=ctx.createImageData(canvas.width,canvas.height);
+ const tau=2*Math.PI;
+ for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++){
+  const u=tau*x/canvas.width,v=tau*y/canvas.height;
+  let shade;
+  if(kind==='grain'){
+   const bend=1.4*Math.sin(u+.8*Math.cos(v))+.6*Math.cos(2*u-v);
+   const growth=6*v+bend+1.8*Math.sin(v+.3*Math.cos(u));
+   const pore=Math.pow(.5+.5*Math.cos(4*growth+.8*Math.sin(23*v+u)),7);
+   shade=225+16*Math.sin(growth)-25*pore+5*Math.sin(53*v+2*bend);
+  }else{
+   const warp=Math.cos(32*u),weft=Math.cos(16*v);
+   const yarn=warp+weft+.6*Math.cos(16*u)*Math.cos(8*v);
+   const seam=Math.min(Math.abs(Math.sin(2*u+v)),Math.abs(Math.sin(2*u-v)));
+   shade=239+5*yarn-(kind==='quilt'?24*Math.exp(-seam*seam/.003):0);
+  }
+  const i=4*(y*canvas.width+x);
+  pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=shade;pixels.data[i+3]=255;
+ }
+ ctx.putImageData(pixels,0,0);
+ const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+ texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.anisotropy=4;return texture;
+}
+
+// Map each face in local inches to keep grain running along both long rails
+// and to give the top and sides of the soft goods consistent fabric density.
+function mapBedSurface(mesh,tileWidth,tileHeight){
+ const src=mesh.geometry,g=src.index?src.toNonIndexed():src.clone();
+ const p=g.attributes.position,uv=g.attributes.uv;
+ const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
+ const read=(vec,i)=>vec.fromBufferAttribute(p,i).multiply(mesh.scale).divideScalar(inch);
+ for(let i=0;i<p.count;i+=3){
+  read(a,i);read(b,i+1);read(c,i+2);
+  const normal=b.sub(a).cross(c.sub(a));
+  const nx=Math.abs(normal.x),ny=Math.abs(normal.y),nz=Math.abs(normal.z);
+  for(let j=i;j<i+3;j++){
+   read(a,j);
+   if(ny>=nx&&ny>=nz)uv.setXY(j,a.x/tileWidth,a.z/tileHeight);
+   else uv.setXY(j,(nx>nz?a.z:a.x)/tileWidth,a.y/tileHeight);
+  }
+ }
+ mesh.geometry=g;
+}
+
+</script><script>
 'use strict';
 (() => {
  const svgNS='http://www.w3.org/2000/svg';
@@ -4112,7 +4161,7 @@ function furnitureSolids(spec,finish){
  exactModel('lift',bedGeometry);
  // Rounded wood perimeter with an open cavity. Dimensions below are inches.
  const pratico=new THREE.Group();
- const wood=new THREE.MeshStandardMaterial({color:studioColors.walnut,roughness:.65});
+ const wood=new THREE.MeshStandardMaterial({color:studioColors.walnut,map:bedSurfaceTexture('grain'),roughness:.56});
  function roundedContour(path,width,depth,r){
   const x=width/2,z=depth/2;
   path.moveTo(-x+r,-z);path.lineTo(x-r,-z);path.quadraticCurveTo(x,-z,x,-z+r);
@@ -4138,6 +4187,14 @@ function furnitureSolids(spec,finish){
   if(part.name==='Queen Casper Snow'){part.scale.y=12/11;part.position.y+=.5*inch;}
   if(part.name==='Quilt'||part.name==='Bed pillow')part.position.y+=inch;
  }
+ const cottonTexture=bedSurfaceTexture('cotton'),quiltTexture=bedSurfaceTexture('quilt');
+ for(const mesh of platform.children){
+  if(!['Queen Casper Snow','Quilt','Bed pillow'].includes(mesh.name))continue;
+  const quilt=mesh.name==='Quilt';
+  mesh.material=mesh.material.clone();mesh.material.map=quilt?quiltTexture:cottonTexture;
+  mapBedSurface(mesh,quilt?19:9,quilt?9.5:4.5);
+ }
+ for(const mesh of pratico.children)if(mesh.material===wood)mapBedSurface(mesh,45,17);
  pratico.add(platform);pratico.traverse(n=>{if(n.isMesh)n.castShadow=n.receiveShadow=true;});
  exactModel('pratico',pratico);
  const isLiftBed=type=>type==='lift'||type==='pratico';
