@@ -3742,6 +3742,7 @@ const definitions={
  desk:['MICKE desk','micke-desk-white-80213074'],chair:['LOBERGET chair','loberget-malskaer-swivel-chair-white-s19445469'],
  table:['STENSELE table','stensele-table-anthracite-anthracite-s79288230'],stool:['MARIUS stool','marius-stool-black-10135659'],
  wall:['TRONES cabinets','trones-shoe-storage-cabinet-white-00397307'],rail:['HÖVOLM pegs','hoevolm-rack-with-6-knobs-oak-10500059'],bench:['TJUSIG bench','tjusig-bench-with-shoe-storage-black-50152703'],
+ pratico:['Expand Furniture Pratico','https://expandfurniture.com/products/pratico-queen-storage-bed-gas-lift?variant=43965755424812'],
  rug:['Lucille rug','https://www.amazon.com/dp/B01FGFAYV8'],bed:['Queen lift bed','https://www.amazon.com/dp/B0DMD7CPX6'],mattress:['Casper Snow','https://casper.com/products/casper-snow-v3'],projector:['BenQ TK700STi','https://www.benq.com/en-us/projector/gaming/tk700sti/spec.html']
 };
 el('eye').onchange=()=>{el('eye').value=THREE.MathUtils.clamp(Number(el('eye').value)||66.5,48,79);if(mode==='walk')camera.position.y=Number(el('eye').value)*inch;};
@@ -3793,7 +3794,7 @@ const studioSections = [
  ['kivik','KIVIK loveseat',74.75,37.7,33,'sofa','sage'],['klippan','KLIPPAN loveseat',70.9,35.2,26,'sofa','stone'],['glostad','GLOSTAD loveseat',47.75,30.7,28,'sofa','slate'],
  ['sectional','Left chaise sectional',94,61,33,'chaise','clay'],['rightchaise','Right chaise sectional',86,58,32,'rightchaise','sage'],['three','Three-seat sofa',84,36,33,'sofa','stone'],['settee','Apartment settee',58,29,31,'sofa','rose'],['club','Club chair',31,33,32,'sofa','gold'],['slipper','Armless lounge chair',26,30,31,'chair','sage'],['diningchair','Dining chair',18,21,33,'chair','oak'],['ottoman','Storage ottoman',31,23,17,'pouf','rose'],['pouf','Round pouf',20,20,16,'roundpouf','clay']]],
  ['Beds', [
- ['lift','Queen lift bed & shelf projector',96,84.25,48.81,'hotel','sand'],['platform','Queen platform bed',63,84,34,'bed','sage'],['double','Full upholstered bed',58,79,40,'bed','rose'],['twin','Twin daybed',79,42,32,'daybed','gold'],['king','King platform bed',80,84,38,'bed','slate'],['bunk','Twin loft with desk',80,43,72,'loft','oak']]],
+ ['lift','Queen lift bed & shelf projector',96,84.25,48.81,'hotel','sand'],['pratico','Pratico queen gas-lift storage bed',64,84,49,'pratico','walnut'],['platform','Queen platform bed',63,84,34,'bed','sage'],['double','Full upholstered bed',58,79,40,'bed','rose'],['twin','Twin daybed',79,42,32,'daybed','gold'],['king','King platform bed',80,84,38,'bed','slate'],['bunk','Twin loft with desk',80,43,72,'loft','oak']]],
  ['Tables & desks', [
  ['micke','MICKE desk',41.375,19.625,29.5,'desk','stone'],['work','Writing desk',48,24,30,'desk','oak'],['compact','Laptop desk',32,18,29,'table','slate'],['corner','L-shaped desk',57,51,30,'corner','oak'],['dining','Four-person dining table',54,32,30,'table','oak'],['pedestal','Round café table',28,28,30,'roundtable','gold'],['round4','Round dining table',42,42,30,'roundtable','stone'],['coffee','Low coffee table',42,21,16,'table','clay'],['nest','Round side table',17,17,20,'roundtable','oak'],['console','Narrow console',38,11,30,'table','slate'],['island','Kitchen island',45,25,36,'island','sage'],['stool','Counter stool',17,17,25,'roundtable','oak']]],
  ['Storage & entry', [
@@ -4039,6 +4040,11 @@ function furnitureSolids(spec,finish){
  case 'chair':frame(17);block(0,16,-d/2+1.2,w,h-16,2.4);break;
  case 'pouf':block(0,1,0,w,h-1,d);break;
  case 'roundpouf':disc(0,1,0,w,h-1,d);break;
+ case 'pratico':
+  block(0,0,0,w,17.7,d);block(0,17.7,-41,w,31.3,2);
+  block(0,16.5,0,60,12,80,'#eeeae1');block(0,28.5,9,60,1.5,59,'#8199a1');
+  for(const x of [-15,15])oval(x,28.5,-28,26,5,17,ivory);
+  break;
  case 'hotel':case 'bed':{
   const bw=shape==='hotel'?61.61:w;
   block(0,1,0,bw,11,d);block(0,12,1,bw-2,10,d-4,ivory);block(0,22,d*.14,bw-2,2,d*.68,cloth);
@@ -4098,12 +4104,44 @@ function furnitureSolids(spec,finish){
  const furniture=new THREE.Group();furniture.name='Family furniture';scene.add(furniture);
  const materialCache=new Map(),unitBox=new THREE.BoxGeometry(1,1,1),unitDisc=new THREE.CylinderGeometry(.5,.5,1,24),unitOval=new THREE.SphereGeometry(.5,16,12);
  const exact=new Map(),templates=new Map(),models=new Map();
- const realLinks={lucillefold:'rug',lucille:'rug',lucillecut:'rug',kivik:'kivik',klippan:'klippan',glostad:'sofa',micke:'desk',lift:'bed',tjusig:'bench',trones:'wall'};
+ const realLinks={lucillefold:'rug',lucille:'rug',lucillecut:'rug',kivik:'kivik',klippan:'klippan',glostad:'sofa',micke:'desk',lift:'bed',pratico:'pratico',tjusig:'bench',trones:'wall'};
  function exactModel(id,object,local=false){
   if(!object)return;
   const g=object.clone(true);if(!local){g.position.set(0,0,0);g.rotation.set(0,0,0);}g.visible=true;exact.set(id,g);
  }
  exactModel('lift',bedGeometry);
+ // Rounded wood perimeter with an open cavity. Dimensions below are inches.
+ const pratico=new THREE.Group();
+ const wood=new THREE.MeshStandardMaterial({color:studioColors.walnut,roughness:.65});
+ function roundedContour(path,width,depth,r){
+  const x=width/2,z=depth/2;
+  path.moveTo(-x+r,-z);path.lineTo(x-r,-z);path.quadraticCurveTo(x,-z,x,-z+r);
+  path.lineTo(x,z-r);path.quadraticCurveTo(x,z,x-r,z);
+  path.lineTo(-x+r,z);path.quadraticCurveTo(-x,z,-x,z-r);
+  path.lineTo(-x,-z+r);path.quadraticCurveTo(-x,-z,-x+r,-z);path.closePath();
+  return path;
+ }
+ const rim=roundedContour(new THREE.Shape(),64,82,3.2);
+ rim.holes.push(roundedContour(new THREE.Path(),61,79,1.7));
+ const rimGeometry=new THREE.ExtrudeGeometry(rim,{depth:17.7,bevelEnabled:false});
+ rimGeometry.rotateX(-Math.PI/2);rimGeometry.scale(inch,inch,inch);
+ const rails=new THREE.Mesh(rimGeometry,wood);rails.position.z=inch;rails.name='Walnut rails';pratico.add(rails);
+ function praticoPanel(name,w,h,d,x,y,z,material){
+  const mesh=new THREE.Mesh(unitBox,material);mesh.name=name;mesh.scale.set(w*inch,h*inch,d*inch);
+  mesh.position.set(x*inch,y*inch,z*inch);pratico.add(mesh);
+ }
+ praticoPanel('Walnut headboard',64,49,2,0,24.5,-41,wood);
+ praticoPanel('Compartment lining',61,.25,79,0,.125,1,mats['storage liner']);
+ const platform=liftDeck.clone(true);
+ platform.position.set(0,15.7*inch,-39.5*inch);
+ for(const part of platform.children){
+  if(part.name==='Queen Casper Snow'){part.scale.y=12/11;part.position.y+=.5*inch;}
+  if(part.name==='Quilt'||part.name==='Bed pillow')part.position.y+=inch;
+ }
+ pratico.add(platform);pratico.traverse(n=>{if(n.isMesh)n.castShadow=n.receiveShadow=true;});
+ exactModel('pratico',pratico);
+ const isLiftBed=type=>type==='lift'||type==='pratico';
+
  catalogReady.then(()=>{
   for(const [type,key] of [['kivik','kivik'],['klippan','klippan'],['glostad','sofa']])exactModel(type,sofas[key].group.children[0]);
   exactModel('micke',workstation.getObjectByName('IKEA MICKE'));exactModel('tjusig',entryTypes.bench.group.getObjectByName('TJUSIG bench'));
@@ -4118,7 +4156,7 @@ function furnitureSolids(spec,finish){
    if(item.color!==studioCatalog[item.type].color){
     const tint=studioColors[item.color]||item.color;
     model.traverse(node=>{
-     if(!node.isMesh || (item.type==='lift' && !/Upholstered|Channel tufted/.test(node.name)))return;
+     if(!node.isMesh || (item.type==='pratico' && node.material!==wood) || (item.type==='lift' && !/Upholstered|Channel tufted/.test(node.name)))return;
      const paint=m=>{const key=m.uuid+tint;if(!materialCache.has(key)){const copy=m.clone();copy.color.set(tint);materialCache.set(key,copy);}return materialCache.get(key);};
      node.material=Array.isArray(node.material)?node.material.map(paint):paint(node.material);
     });
@@ -4142,13 +4180,14 @@ function furnitureSolids(spec,finish){
   for(const item of items){
    let m=models.get(item);if(!m){m=makeModel(item);m.name=studioCatalog[item.type].name;m.userData.finish=item.color;models.set(item,m);furniture.add(m);}
    m.position.set(item.x*inch,(item.y||0)*inch,item.z*inch);
-   if(item.type==='lift'){const deck=m.getObjectByName('Lift platform');if(deck){deck.rotation.x=item.open?-Math.PI/6:0;deck.position.z=(item.open?-31:-38)*inch;}}
+   if(isLiftBed(item.type)){const deck=m.getObjectByName('Lift platform');if(deck){deck.rotation.x=item.open?-Math.PI/6:0;const closedZ=item.type==='pratico'?-39.5:-38;deck.position.z=(closedZ+(item.open?7:0))*inch;}}
    m.rotation.y=item.angle*Math.PI/180;
   }
  }
  function item(type,x,z,angle=0){return {type,x,z,angle,color:studioCatalog[type].color};}
  function drewItems(){return [item('lift',57,198.7,180),item('kivik',76,104.4,180),item('micke',12,60,90),item('slipper',38,60,-90),item('trones',182,141,180)];}
  const drewLayout={id:'afc790db-cb3f-49f8-8ffe-9101a0d8bc17',author:'Drew',title:'Drew’s starting layout',created:'',design:{version:1,items:drewItems()}};
+ const praticoLayout={...drewLayout,id:'5160ca8c-b42a-419b-9d43-70d5b7c30c9c',author:'Apartment planner',title:'Pratico in the bedroom',design:{version:1,items:drewItems().map(i=>i.type==='lift'?item('pratico',i.x,i.z,i.angle):i)}};
  let items=drewItems();
  let selected=null,editing=true,empty=false,parentId=null,originLabel='',dragState=null;
  const undo=[],redo=[];
@@ -4314,7 +4353,7 @@ function furnitureSolids(spec,finish){
   el('walk-rehang').hidden=!selected||!mountable(studioCatalog[selected.type])||!!mounting||empty;
   el('walk-delete').hidden=!selected||!!mounting||empty;
   if(selected){el('turn-left').disabled=el('turn-right').disabled=selected.y!==undefined;const s=studioCatalog[selected.type];el('selected-title').textContent=s.name;el('selected-size').textContent=s.w+'″ wide × '+s.d+'″ deep × '+s.h+'″ high · '+selected.angle+'°'+(selected.y===undefined?'':' · mounted '+Math.round(selected.y)+'″ above floor');
-   el('custom-finish').value=studioColors[selected.color]||selected.color;el('lift-action').hidden=s.id!=='lift';el('lift-action').textContent=selected.open?'Close bed':'Open bed';el('rehang').hidden=!mountable(s);for(const b of swatches.children)b.setAttribute('aria-pressed',b.dataset.color===selected.color);
+   el('custom-finish').value=studioColors[selected.color]||selected.color;el('lift-action').hidden=!isLiftBed(s.id);el('lift-action').textContent=selected.open?'Close bed':'Open bed';el('rehang').hidden=!mountable(s);for(const b of swatches.children)b.setAttribute('aria-pressed',b.dataset.color===selected.color);
    const link=el('studio-product');link.replaceChildren();if(realLinks[s.id]){const [label,url]=definitions[realLinks[s.id]];const a=document.createElement('a');a.href=url.startsWith('https:')?url:'https://www.ikea.com/us/en/p/'+url+'/';a.textContent=label+' product page';a.target='_blank';a.rel='noopener';link.append(a);}
   }
  }
@@ -4360,7 +4399,7 @@ function furnitureSolids(spec,finish){
  el('view-settings').onclick=()=>el('view-tools').showModal();
  el('drew-start').onclick=()=>openCopy(drewLayout);
  el('custom-finish').onchange=e=>{if(selected)mutate(()=>selected.color=e.target.value);};
- function liftBed(i){if(i?.type==='lift')mutate(()=>{selected=i;i.open=!i.open;});}
+ function liftBed(i){if(isLiftBed(i?.type))mutate(()=>{selected=i;i.open=!i.open;});}
  el('lift-action').onclick=()=>liftBed(selected);
  function rugStudy(type){
   const existing=items.find(i=>['lucille','lucillecut','lucillefold'].includes(i.type));
@@ -4426,7 +4465,7 @@ function furnitureSolids(spec,finish){
   if(!node){if(selected){selected=null;refresh();}return false;}
   const i=[...models].find(([,m])=>m===node)?.[0];if(!i)return false;
   selected=i;
-  if(i.type==='lift'){liftBed(i);el('hint').textContent=i.open?'Bed storage open · click the bed to close':'Bed storage closed · click the bed to open';}
+  if(isLiftBed(i.type)){liftBed(i);el('hint').textContent=i.open?'Bed storage open · click the bed to close':'Bed storage closed · click the bed to open';}
   else {refresh();el('hint').textContent=studioCatalog[i.type].name+' selected · Delete to remove';}
   canvas.focus({preventScroll:true});
   return true;
@@ -4447,7 +4486,7 @@ function furnitureSolids(spec,finish){
    try{shared=await fetchJson(api);if(!Array.isArray(shared))throw Error();online=true;}catch{shared=[];}
   }
   const all=new Map(localRecords().map(r=>[r.id,r]));for(const r of shared)all.set(r.id,r);
-  records=[drewLayout,...[...all.values()].sort((a,b)=>b.created.localeCompare(a.created))];
+  records=[drewLayout,praticoLayout,...[...all.values()].sort((a,b)=>b.created.localeCompare(a.created))];
   el('gallery-info').textContent=online?'Family gallery · Anyone with this page can open a copy.':'This browser’s gallery · Share a layout file'+(location.protocol==='file:'?'.':' or a link to open it on another device.');
  }
  function validRecord(r){return typeof r?.author==='string'&&r.author.length<=48&&typeof r.title==='string'&&r.title.length<=80&&validStudioDesign(r.design);}
@@ -4500,7 +4539,8 @@ function furnitureSolids(spec,finish){
  el('import-design').onclick=()=>el('layout-file').click();
  el('layout-file').onchange=async e=>{try{const f=e.target.files[0];if(!f)return;if(f.size>60000)throw Error();openCopy(JSON.parse(await f.text()));}catch{status.textContent='Choose a layout JSON file downloaded from this planner.';}finally{e.target.value='';}};
  setStudio(true);refresh();
- if(location.hash.startsWith('#layout=')){try{openCopy(decode(location.hash.slice(8)));window.history.replaceState?.(null,'',location.pathname+location.search);}catch{message('This shared link could not be read.');}}
+ if(location.hash==='#pratico'){openCopy(praticoLayout);window.history.replaceState(null,'',location.pathname+location.search);}
+ else if(location.hash.startsWith('#layout=')){try{openCopy(decode(location.hash.slice(8)));window.history.replaceState?.(null,'',location.pathname+location.search);}catch{message('This shared link could not be read.');}}
 })();
 
 </script></html>
