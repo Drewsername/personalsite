@@ -34,7 +34,7 @@ function familyLayouts(directory){
 module.exports={familyLayouts};
 if(require.main===module){
  const api=familyLayouts(process.env.LAYOUT_DATA_DIR||path.join(__dirname,'.family-layouts'));
- const files=new Set(['index.html','19B-offline.html','source.html','plan.jpg','layout-plan.png','studio.css','model.js','three.min.js','exporter.js','tour-textures.js','gltf-loader.min.js','catalog-assets.js','layout.js','viewer.js','studio-catalog.js','studio-shapes.js','bed-materials.js','studio.js']);
+ const files=new Set(['index.html','19B-offline.html','source.html','plan.jpg','layout-plan.png','studio.css','model.js','reflector.js','three.min.js','exporter.js','tour-textures.js','gltf-loader.min.js','catalog-assets.js','layout.js','viewer.js','studio-catalog.js','studio-shapes.js','bed-materials.js','studio.js']);
  http.createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost');
   if(/^\/api\/layouts(?:\/|$)/.test(url.pathname)){req.url=url.pathname.slice('/api/layouts'.length)||'/';return api(req,res);}
