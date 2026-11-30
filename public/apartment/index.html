@@ -3882,7 +3882,8 @@ basinTop('Enamel tub',4.44,.54,5.84,1.65,.69,.045,4.44,1.41,.49,.37,'white','whi
 const vx=4.02,vz=vanityWallFace+.255;
 for(const x of [vx-.318,vx+.318])box('Vanity side',x,.435,vz,.027,.80,.46,'vanity');
 box('Vanity bottom shelf',vx,.122,vz,.622,.034,.45,'vanity');
-box('Vanity drawer',vx,.585,vz,.609,.448,.454,'vanity',true);
+box('Vanity drawer',vx,.585,vz+.216,.609,.448,.021,'vanity');
+colliders.push({x:vx-.331,z:vz-.23,w:.662,d:.46});
 box('Drawer recessed grip',vx,.79,vz+.23,.58,.023,.006,'black');
 basinTop('Integrated ceramic basin',vx,.917,vz,.70,.51,.075,vx,.50,.31,.115,'white','white');
 const tapX=vx+.13,tapZ=vz-.203;
