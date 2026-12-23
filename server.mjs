@@ -28,6 +28,17 @@ const app = express();
 // per-IP rate limits into one shared bucket.
 app.set('trust proxy', 1);
 
+// One address, so there is one sign-in: www forwards to the bare domain. API
+// calls are left alone so a page already open on www keeps working.
+app.use((req, res, next) => {
+  if (req.secure) res.set('Strict-Transport-Security', 'max-age=2592000');
+  const get = req.method === 'GET' || req.method === 'HEAD';
+  if (get && req.hostname === 'www.drewbermudez.com' && !req.path.startsWith('/api/')) {
+    return res.redirect(308, `https://drewbermudez.com${req.originalUrl}`);
+  }
+  next();
+});
+
 // Museum Mayhem web demo, unlisted: no link to it on the site. The build lives in its own
 // Railway service (museum-mayhem-game) and is streamed through here so it sits at /game.
 // node:http keeps the upstream's gzip bytes as-is (fetch would decompress them).
@@ -68,7 +79,7 @@ app.use(['/anyheatnyc', '/anyheat'], (req, res) => {
 
 const auth = createAuth(dataDir);
 const moveout = createMoveout(dataDir, { requireAuth: auth.requireAuth });
-const read = createRead(dataDir, { requireAuth: auth.requireAuth });
+const read = createRead(dataDir, auth);
 
 app.use(auth.session);
 // These routers bring their own body parsers (the photo upload route needs

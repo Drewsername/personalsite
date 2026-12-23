@@ -185,6 +185,25 @@ export function createAuth(dataDir) {
     }
   };
 
+  // The one place the owner's password is checked, so every form that accepts it
+  // shares the same throttle.
+  async function signIn(req, res, name = req.body?.username) {
+    const ip = req.ip || 'unknown';
+    if (tooManyFailures(ip)) return { status: 429, error: 'Too many attempts. Try again later.' };
+    const username = String(name || '').trim().toLowerCase();
+    const password = String(req.body?.password || '');
+    const account = await loadAccount(authFile);
+    if (username !== account.username || !(await verifyPassword(password, account))) {
+      recordFailure(ip);
+      return { status: 401, error: 'Invalid username or password.' };
+    }
+    failures.delete(ip);
+    setSessionCookie(req, res, makeToken(account.username));
+    return { account };
+  }
+  const isOwner = async (name) =>
+    String(name || '').trim().toLowerCase() === (await loadAccount(authFile)).username;
+
   const router = express.Router();
   router.use(express.json({ limit: '4kb' }));
 
@@ -201,23 +220,8 @@ export function createAuth(dataDir) {
 
   router.post('/login', async (req, res, next) => {
     try {
-      const ip = req.ip || 'unknown';
-      if (tooManyFailures(ip)) {
-        return res.status(429).json({ error: 'Too many attempts. Try again later.' });
-      }
-
-      const username = String(req.body?.username || '').trim().toLowerCase();
-      const password = String(req.body?.password || '');
-      const account = await loadAccount(authFile);
-
-      const ok = username === account.username && (await verifyPassword(password, account));
-      if (!ok) {
-        recordFailure(ip);
-        return res.status(401).json({ error: 'Invalid username or password.' });
-      }
-
-      failures.delete(ip);
-      setSessionCookie(req, res, makeToken(account.username));
+      const { account, error, status } = await signIn(req, res);
+      if (error) return res.status(status).json({ error });
       res.json({ ok: true, username: account.username, mustChange: !!account.mustChange });
     } catch (err) {
       next(err);
@@ -270,5 +274,5 @@ export function createAuth(dataDir) {
     }
   });
 
-  return { router, session, requireAuth };
+  return { router, session, requireAuth, signIn, isOwner };
 }

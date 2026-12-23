@@ -71,7 +71,7 @@ export function cleanView(raw, skew = 0) {
   };
 }
 
-export function createRead(dataDir, { requireAuth }) {
+export function createRead(dataDir, { requireAuth, signIn, isOwner }) {
   const dir = path.join(dataDir, 'read');
   const file = (name) => path.join(dir, name);
   const log = file('events.jsonl');
@@ -182,6 +182,12 @@ export function createRead(dataDir, { requireAuth }) {
     // Phones capitalise the first letter, so the password ignores case.
     const okPassword = same(String(req.body?.password || '').trim().toLowerCase(), config.password.toLowerCase());
     if (!okPassword || !config.allow.includes(name)) {
+      // The owner's own site login opens the book too (as an untracked preview).
+      if (!okPassword && (await isOwner(req.body?.name))) {
+        const owner = await signIn(req, res, req.body.name);
+        if (!owner.error) return res.json({ ok: true });
+        if (owner.status === 429) return res.status(429).json({ error: owner.error });
+      }
       failures.set(ip, [...recentFailures(ip), Date.now()]);
       return res.status(401).json({ error: 'That name and password don’t match.' });
     }
