@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createAuth } from './server/auth.mjs';
 import { createMoveout } from './server/moveout.mjs';
+import { createRead } from './server/read.mjs';
 import { sendMail, CONTACT_TO } from './server/mail.mjs';
 
 const PORT = process.env.PORT || 8080;
@@ -67,12 +68,14 @@ app.use(['/anyheatnyc', '/anyheat'], (req, res) => {
 
 const auth = createAuth(dataDir);
 const moveout = createMoveout(dataDir, { requireAuth: auth.requireAuth });
+const read = createRead(dataDir, { requireAuth: auth.requireAuth });
 
 app.use(auth.session);
 // These routers bring their own body parsers (the photo upload route needs
 // megabytes), so they mount ahead of the 10kb parser the older routes use.
 app.use('/api/auth', auth.router);
 app.use('/api/moveout', moveout.router);
+app.use('/api/read', compression(), read.router);
 // Uploaded listing photos live on the data volume, outside the built bundle.
 app.use('/moveout-media', express.static(moveout.mediaDir, { maxAge: '30d', fallthrough: true }));
 
@@ -132,7 +135,7 @@ app.get('/moveout.json', moveout.feed);
 // The moveout page is unlisted: no link to it anywhere on the site, and no
 // crawler should index it either.
 app.get('/robots.txt', (_req, res) => {
-  res.type('text/plain').send('User-agent: *\nDisallow: /moveout\nDisallow: /game\nDisallow: /game3d\nDisallow: /assets3d\n');
+  res.type('text/plain').send('User-agent: *\nDisallow: /moveout\nDisallow: /read\nDisallow: /game\nDisallow: /game3d\nDisallow: /assets3d\n');
 });
 
 // Compress text assets; hashed Vite assets can be cached indefinitely.
@@ -140,6 +143,11 @@ app.use(compression());
 app.use('/assets', express.static(path.join(dist, 'assets'), { maxAge: '1y', immutable: true }));
 app.get(/^\/booking\/30min\/?$/, (_req, res) => res.redirect(308, '/cal/30min'));
 app.get(/^\/cal\/30min\/?$/, (_req, res) => res.sendFile(path.join(dist, 'cal', '30min.html')));
+// The e-reader is its own small page (read/index.html), not part of the portfolio app.
+app.get(/^\/read(\/stats)?\/?$/, (_req, res) => {
+  res.set({ 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-cache' });
+  res.sendFile(path.join(dist, 'read', 'index.html'));
+});
 app.use(express.static(dist));
 
 app.get(/.*/, (req, res, next) => {

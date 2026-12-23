@@ -13,6 +13,15 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  // /read is a separate page so the reader never loads the portfolio (or its CSS).
+  build: {
+    rollupOptions: {
+      input: {
+        main: path.resolve(__dirname, 'index.html'),
+        read: path.resolve(__dirname, 'read/index.html'),
+      },
+    },
+  },
   // Bind to all interfaces so the dev server is reachable from a phone on the
   // same network (http://<your-LAN-IP>:5173).
   //
